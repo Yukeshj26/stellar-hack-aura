@@ -5,3 +5,8 @@ dist/
 build/
 .DS_Store
 *.log
+
+# Hackathon reference files (not part of submission)
+stellar_hack_submission_guide.pdf
+ar1.txt
+prompt1.txt
