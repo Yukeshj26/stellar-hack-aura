@@ -1,0 +1,248 @@
+wc -l /mnt/user-data/uploads/ar1.txt && head -c 2000 /mnt/user-data/uploads/ar1.txt
+Now I have the full picture. Let me build this as a proper multi-file Vite project — light space theme, trimmed sidebar, scroll animations, and a few solid new features.
+export const SECTORS = [
+  { id: "command", name: "Command", x: 200, y: 150, r: 22, kind: "hub" },
+  { id: "bay1", name: "Bay 1", x: 90, y: 90, r: 14, kind: "hab" },
+  { id: "bay2", name: "Bay 2", x: 90, y: 210, r: 14, kind: "hab" },
+  { id: "bay3", name: "Bay 3", x: 200, y: 260, r: 14, kind: "hab" },
+  { id: "sector4", name: "Sector 4", x: 320, y: 110, r: 14, kind: "power" },
+  { id: "solar", name: "Solar Array", x: 340, y: 220, r: 14, kind: "power" },
+  { id: "medbay", name: "Med Bay", x: 200, y: 40, r: 14, kind: "hab" },
+];
+
+export const LINKS = [
+  ["command", "bay1"], ["command", "bay2"], ["command", "bay3"],
+  ["command", "sector4"], ["command", "solar"], ["command", "medbay"],
+];
+
+export const ANOMALY_TEMPLATES = [
+  { key: "power", sector: "Sector 4", message: "Power dip detected. Reserve grid reroute recommended.", action: "Rerouting reserve grid to Sector 4", severity: "high" },
+  { key: "oxygen", sector: "Bay 3", message: "O2 concentration below threshold. Scrubber boost recommended.", action: "Boosting scrubber output in Bay 3", severity: "high" },
+  { key: "hull", sector: "Bay 1", message: "Micro-fracture signature detected. Bulkhead seal recommended.", action: "Sealing bulkhead near Bay 1", severity: "critical" },
+  { key: "comms", sector: "Solar Array", message: "Comms lag rising above nominal band.", action: "Switching to backup relay", severity: "low" },
+  { key: "power2", sector: "Med Bay", message: "Minor voltage fluctuation on life-support bus.", action: "Stabilizing voltage regulator", severity: "low" },
+];
+
+export const STAGES = ["Launch", "Orbit Insertion", "Colony Active"];
+
+export const CREW = [
+  { id: 1, name: "Cmdr. R. Alvarez", role: "Colony Commander", sector: "Command", hr: 72, o2: 99, status: "online" },
+  { id: 2, name: "Eng. T. Osei", role: "Mission Engineer", sector: "Sector 4", hr: 88, o2: 97, status: "online" },
+  { id: 3, name: "Off. M. Chen", role: "Life Support Officer", sector: "Bay 3", hr: 76, o2: 98, status: "online" },
+  { id: 4, name: "Dr. L. Fontaine", role: "Medical Officer", sector: "Med Bay", hr: 70, o2: 99, status: "online" },
+  { id: 5, name: "Spec. K. Rao", role: "AI Operations", sector: "Command", hr: 81, o2: 98, status: "online" },
+  { id: 6, name: "Tech. J. Bakker", role: "Solar Array Tech", sector: "Solar Array", hr: 90, o2: 96, status: "eva" },
+  { id: 7, name: "Off. N. Ibrahim", role: "Bay 1 Habitat Lead", sector: "Bay 1", hr: 74, o2: 98, status: "online" },
+  { id: 8, name: "Spec. A. Kowalski", role: "Navigation", sector: "Command", hr: 69, o2: 99, status: "away" },
+];
+
+export const SUBSYSTEMS = [
+  { name: "Life Support", status: "nominal", uptime: 99.98 },
+  { name: "Power Grid", status: "nominal", uptime: 99.91 },
+  { name: "Comms Array", status: "warning", uptime: 98.42 },
+  { name: "Navigation", status: "nominal", uptime: 100 },
+  { name: "AI Core — Primary", status: "nominal", uptime: 99.99 },
+  { name: "AI Core — Backup", status: "standby", uptime: 100 },
+];
+
+import React from "react";
+
+export default function Panel({ title, icon: Icon, right, children, className = "" }) {
+  return (
+    <div className={`rounded-xl border border-slate-200 bg-white/70 shadow-sm shadow-slate-200/50 backdrop-blur-sm ${className}`}>
+      {title && (
+        <div className="flex items-center justify-between border-b border-slate-200/80 px-4 py-3">
+          <div className="flex items-center gap-2">
+            {Icon && <Icon size={14} className="text-cyan-600" />}
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-600">{title}</h3>
+          </div>
+          {right}
+        </div>
+      )}
+      <div className="p-4">{children}</div>
+    </div>
+  );
+}
+import React from "react";
+
+const COLORS = { cyan: "bg-cyan-500", blue: "bg-blue-500", emerald: "bg-emerald-500" };
+
+export default function Sparkbars({ data, color = "cyan" }) {
+  const max = Math.max(...data, 1);
+  return (
+    <div className="flex h-14 items-end gap-1.5">
+      {data.map((v, i) => (
+        <div
+          key={i}
+          className={`w-full rounded-sm ${COLORS[color]} transition-all duration-500`}
+          style={{ height: `${(v / max) * 100}%`, opacity: 0.35 + (i / data.length) * 0.65 }}
+        />
+      ))}
+    </div>
+  );
+}
+
+import React from "react";
+import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import Sparkbars from "./Sparkbars";
+
+const TONE_BAR = { emerald: "bg-emerald-500", blue: "bg-blue-500", cyan: "bg-cyan-500", amber: "bg-amber-500" };
+const TONE_TEXT = { emerald: "text-emerald-600", blue: "text-blue-600", cyan: "text-cyan-600", amber: "text-amber-600" };
+
+export default function VitalCard({ label, value, unit, tone, trend, icon: Icon, history }) {
+  const TrendIcon = trend > 0 ? TrendingUp : trend < 0 ? TrendingDown : Minus;
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white/70 p-4 shadow-sm shadow-slate-200/50 backdrop-blur-sm">
+      <div className="mb-2 flex items-center justify-between">
+        <div className="flex items-center gap-1.5 text-slate-500">
+          <Icon size={13} />
+          <span className="text-[10px] font-medium uppercase tracking-wider">{label}</span>
+        </div>
+        <TrendIcon size={12} className={trend > 0 ? "text-emerald-600" : trend < 0 ? "text-red-500" : "text-slate-400"} />
+      </div>
+      <div className={`font-mono text-2xl font-semibold tabular-nums ${TONE_TEXT[tone]}`}>
+        {value}
+        {unit}
+      </div>
+      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-slate-100">
+        <div className={`h-full rounded-full ${TONE_BAR[tone]} transition-all duration-700`} style={{ width: `${typeof value === "number" ? value : 70}%` }} />
+      </div>
+      {history && (
+        <div className="mt-3">
+          <Sparkbars data={history} color={tone === "amber" ? "cyan" : tone} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+import React from "react";
+import { LINKS } from "../data/constants";
+
+const statusColor = (s) => (s === "critical" ? "#ef4444" : s === "warning" ? "#d97706" : "#0891b2");
+
+export default function SectorMap({ sectors, activeSector, onSelect, compact, lockedSectors = [], quarantinedSectors = [] }) {
+  return (
+    <svg viewBox="0 0 400 300" className={compact ? "h-48 w-full" : "h-80 w-full"}>
+      {LINKS.map(([a, b], i) => {
+        const from = sectors.find((s) => s.id === a);
+        const to = sectors.find((s) => s.id === b);
+        return <line key={i} x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#cbd5e1" strokeWidth="1.5" />;
+      })}
+      {sectors.map((s) => {
+        const locked = lockedSectors.includes(s.id);
+        const quarantined = quarantinedSectors.includes(s.id);
+        return (
+          <g key={s.id} onClick={() => onSelect(s.id)} className="cursor-pointer">
+            {s.status && s.status !== "nominal" && (
+              <circle cx={s.x} cy={s.y} r={s.r + 8} fill={statusColor(s.status)} opacity="0.16">
+                <animate attributeName="r" values={`${s.r + 6};${s.r + 14};${s.r + 6}`} dur="2s" repeatCount="indefinite" />
+              </circle>
+            )}
+            <circle
+              cx={s.x}
+              cy={s.y}
+              r={s.r}
+              fill={s.id === "command" ? "#f1f5f9" : "#ffffff"}
+              stroke={activeSector === s.id ? "#0891b2" : s.status ? statusColor(s.status) : "#94a3b8"}
+              strokeWidth={activeSector === s.id ? 2.5 : 1.5}
+              strokeDasharray={locked || quarantined ? "4 2" : undefined}
+            />
+            {(locked || quarantined) && (
+              <text x={s.x} y={s.y + 3} textAnchor="middle" style={{ fontSize: 10 }}>
+                {locked ? "🔒" : "⚕"}
+              </text>
+            )}
+            <text x={s.x} y={s.y + s.r + 14} textAnchor="middle" className="fill-slate-500" style={{ fontSize: 9, letterSpacing: "0.03em" }}>
+              {s.name}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+import React from "react";
+
+export default function Bars24h({ data }) {
+  const max = Math.max(...data.map((d) => Math.max(d.oxygen, d.power)), 1);
+  return (
+    <div className="flex h-24 items-end gap-2">
+      {data.map((d, i) => (
+        <div key={i} className="flex flex-1 flex-col items-center gap-0.5">
+          <div className="flex w-full items-end gap-0.5" style={{ height: 80 }}>
+            <div className="w-1/2 rounded-t-sm bg-blue-400/80 transition-all duration-500" style={{ height: `${(d.power / max) * 100}%` }} />
+            <div className="w-1/2 rounded-t-sm bg-emerald-400/80 transition-all duration-500" style={{ height: `${(d.oxygen / max) * 100}%` }} />
+          </div>
+          <span className="text-[8px] text-slate-400">{d.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+import React from "react";
+
+export default function NavItem({ icon: Icon, label, active, badge, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+        active ? "bg-cyan-500/10 text-cyan-700" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+      }`}
+    >
+      <Icon size={16} />
+      <span className="flex-1 text-left">{label}</span>
+      {badge > 0 && <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">{badge}</span>}
+    </button>
+  );
+}
+
+import React from "react";
+
+/**
+ * Single-glance aggregate health score (0-100), computed deterministically
+ * in utils/helpers.js from oxygen, power, hull, restricted sectors and
+ * subsystem status — not a random/decorative number.
+ */
+export default function HealthRing({ score }) {
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (score / 100) * circumference;
+  const tone = score >= 85 ? "#059669" : score >= 60 ? "#d97706" : "#dc2626";
+  const label = score >= 85 ? "Excellent" : score >= 60 ? "Stable" : "Degraded";
+
+  return (
+    <div className="flex items-center gap-4">
+      <div className="relative h-[100px] w-[100px] shrink-0">
+        <svg width="100" height="100" viewBox="0 0 100 100" className="-rotate-90">
+          <circle cx="50" cy="50" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="8" />
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="none"
+            stroke={tone}
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            style={{ transition: "stroke-dashoffset 0.8s ease, stroke 0.8s ease" }}
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="font-mono text-xl font-bold" style={{ color: tone }}>{score}</span>
+          <span className="text-[9px] uppercase tracking-wider text-slate-400">score</span>
+        </div>
+      </div>
+      <div>
+        <div className="text-sm font-semibold text-slate-800">{label}</div>
+        <p className="mt-0.5 max-w-[14rem] text-[11px] leading-relaxed text-slate-500">
+          Weighted from oxygen, power, hull integrity, subsystem diagnostics, and any active lockdowns.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+Now I have the full picture. Let me build this as a proper multi-file Vite project — light space theme, trimmed sidebar, scroll animations, and a few solid new features.Created 7 files, ran a commandCreated 7 files, ran a commandNow the data, utils, and hooks:Created 5 filesCreated 5 filesNow the components. Starting with Reveal, Starfield (light version), and the core UI primitives:Created 2 files, edited a fileCreated 2 files, edited a fileNow the small UI primitives — StatPill, Panel, Sparkbars, VitalCard, SectorMap, Bars24h, NavItem:Created 7 filesCreated 7 filesStatus pill badge component, light theme tonesStatPill.jsxCard panel container, light theme glassy cardPanel.jsxSmall sparkline bar chartSparkbars.jsxVital metric card with trend and sparklineVitalCard.jsxInteractive SVG sector map, light themeSectorMap.jsx24h dual-metric bar chartBars24h.jsxSidebar navigation itemNavItem.jsxDoneNow the new feature components — health score ring, notification dropdown, command palette, and scroll-to-top button:Created a file, edited a fileCreated a file, edited a fileCircular colony health score gaugeHealthRing.jsxFix ring center label layout using proper relative/absolute positioning instead of negative margin hackHealthRing.jsx+31-29DoneNow the notification bell dropdown:Notification bell with live dropdown of active/pending alertsNotification bell with live dropdown of active/pending alertsNow the command palette (Cmd/Ctrl+K quick jump):Keyboard-driven command palette for quick navigation
